@@ -1,0 +1,36 @@
+# large data / models
+checkpoints/
+data/
+logs/
+hf_cache/
+pip_cache/
+conda_pkgs/
+envs/
+tmp/
+
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.pkl
+*.npy
+*.npz
+*.zip
+*.tgz
+*.tar
+*.tar.gz
+*.part
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# system/editor
+.DS_Store
+.vscode/
+.idea/
+
+# editor scratch
+.cursor/
