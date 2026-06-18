@@ -2,6 +2,15 @@
 
 日期：2026-06-16 至 2026-06-18
 
+> [!IMPORTANT]
+> **导师速读：当前复现指标未对齐的最可能原因**
+>
+> 本次完整复现链路本身已经跑通：作者 checkpoint 和本机自训练 checkpoint 都完成了完整 navtest `12146 / 12146` 场景评测，失败数均为 `0`。但旧 `strict 10000 bs48 accum2` 训练的完整 navtest PDMS 只有 `0.666822`，显著低于作者发布 checkpoint 的 `0.868284`。
+>
+> 复盘后，最可能主因是旧 strict10000 训练时 `MODEL_CONFIG_PATH` 误用了 `Emu3_NuPlan_Pretrain_Cktps/config.json`，没有使用作者 Flow Matching Action Expert 对应的 `Emu3Pi0` 架构配置。换言之，旧 strict10000 更像是“训练链路完整跑通但模型配置未对齐”的基线，不应作为最终对齐复现结果。
+>
+> 支撑证据：使用作者 Flow Matching checkpoint 的 HuggingFace `config.json` 生成本地 `configs/pi0_fast_video.json` 后，只训练 `500 steps` 的 aligned validation 模型就在 smoke100 / smoke500 上超过旧 strict10000：smoke100 从 `0.761497` 提升到 `0.806242`，smoke500 从 `0.732830` 提升到 `0.781862`。因此，后续应优先沿用 `pi0_fast_video.json` 继续做 `1000-2000 steps` 低成本验证，再决定是否投入完整复训。
+
 ## 1. 核心结论
 
 本次已经完成 DriveVLA-W0 Stage 2 Flow Matching Action Expert 的端到端复现闭环，并完成一次针对配置修正的低成本验证：
