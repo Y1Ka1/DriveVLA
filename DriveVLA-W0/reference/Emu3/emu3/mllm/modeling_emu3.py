@@ -2278,7 +2278,7 @@ class Emu3Pi0(Emu3PreTrainedModel):
             action_hidden_states_no_state = self.action_projector(z, tau_emb_expanded)
             current_action_h = torch.cat([state_token_embedding, action_hidden_states_no_state], dim=1)
 
-            num_layers = len(self.vlm.model.layers)
+            num_layers = len(self.shared_layers)
 
             vlm_position_ids_original = position_ids
             if vlm_position_ids_original is None:

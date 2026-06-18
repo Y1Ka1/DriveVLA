@@ -1,0 +1,3 @@
+defaults:
+- scene_filter: navtest_smoke500
+data_split: test

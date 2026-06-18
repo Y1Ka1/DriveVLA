@@ -27,10 +27,16 @@ export PYTHONPATH="${REPO_ROOT}/inference/vla:${REPO_ROOT}/inference/navsim/navs
 mkdir -p "${OUTPUT_DIR}" "${DRIVEVLA_REPRO_ROOT}/logs"
 cd "${REPO_ROOT}"
 
-torchrun --nproc_per_node=1 inference/vla/inference_action_navsim_flow_matching_vava.py \
+EXTRA_ARGS=()
+if [[ "${VLA_SKIP_EXISTING:-0}" == "1" ]]; then
+  EXTRA_ARGS+=(--skip_existing)
+fi
+
+python -m torch.distributed.run --nproc_per_node=1 inference/vla/inference_action_navsim_flow_matching_vava.py \
   --emu_hub "${EMU_HUB}" \
   --output_dir "${OUTPUT_DIR}" \
   --test_data_pkl "${TEST_DATA_PKL}" \
   --token_yaml "${VLA_TOKEN_YAML}" \
   --num_workers "${VLA_NUM_WORKERS}" \
-  --num_inference_steps "${VLA_NUM_INFERENCE_STEPS:-10}"
+  --num_inference_steps "${VLA_NUM_INFERENCE_STEPS:-10}" \
+  "${EXTRA_ARGS[@]}"

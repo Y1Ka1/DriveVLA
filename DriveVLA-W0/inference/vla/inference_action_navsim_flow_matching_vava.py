@@ -29,10 +29,13 @@ def parse_args():
     parser.add_argument("--num_inference_steps", type=int, default=None, help="Number of Pi0 inference steps.")
     parser.add_argument("--num_workers", type=int, default=None, help="Number of dataloader workers.")
     parser.add_argument("--config", type=str, default=None, help="Path to config YAML file.")
+    parser.add_argument("--skip_existing", action="store_true", help="Skip tokens whose output JSON already exists and is readable.")
     return parser.parse_args()
 
 
 def setup_distributed():
+    local_rank = int(os.environ.get("LOCAL_RANK", 0))
+    torch.cuda.set_device(local_rank)
     dist.init_process_group(backend='nccl')
     rank = dist.get_rank()
     world_size = dist.get_world_size()
@@ -129,7 +132,7 @@ def main():
         print("Unexpected keys:", loading_info["unexpected_keys"])
         print("Mismatched sizes:", loading_info.get("mismatched_keys", "N/A"))
         
-    model = model.to(device).eval()
+    model = model.to(device=device, dtype=torch_dtype).eval()
 
     # ========================================================================================
     # 5. Load external metadata (token names for saving, norm stats)
@@ -151,6 +154,16 @@ def main():
     
     os.makedirs(args.output_dir, exist_ok=True)
 
+    def has_valid_output(path):
+        if not os.path.exists(path):
+            return False
+        try:
+            with open(path, "r") as f:
+                data = json.load(f)
+            return "action" in data
+        except Exception:
+            return False
+
     # ========================================================================================
     # 6. Main Inference Loop
     # ========================================================================================
@@ -158,6 +171,11 @@ def main():
     pbar = tqdm(zip(dataloader, rank_indices), total=len(rank_indices), desc=f"Rank {rank}", position=rank, disable=(rank!=0))
     
     for batch, original_idx in pbar:
+        token_name = token_list[original_idx]
+        output_path = os.path.join(args.output_dir, f"{token_name}.json")
+        if args.skip_existing and has_valid_output(output_path):
+            continue
+
         # Move all tensors in the batch to the correct device
         for key, value in batch.items():
             if isinstance(value, torch.Tensor):
@@ -181,8 +199,6 @@ def main():
         # De-normalize the predicted action and remove batch dimension
         action_denorm = 0.5 * (predicted_action.squeeze(0) + 1) * (action_high - action_low) + action_low
         
-        token_name = token_list[original_idx]
-        
         output_dict = {
             "action": action_denorm.cpu().numpy().tolist()
         }
@@ -191,11 +207,13 @@ def main():
             gt_action_denorm = 0.5 * (gt_action.squeeze(0) + 1) * (action_high - action_low) + action_low
             output_dict["action_gt_denorm"] = gt_action_denorm.cpu().numpy().tolist()
         
-        output_path = os.path.join(args.output_dir, f"{token_name}.json")
         with open(output_path, "w") as f:
             json.dump(output_dict, f, indent=4)
     
-    dist.barrier()
+    if dist.is_available() and dist.is_initialized() and world_size > 1:
+        dist.barrier(device_ids=[rank])
+    if dist.is_available() and dist.is_initialized():
+        dist.destroy_process_group()
     if rank == 0:
         print(f"\nInference complete. Results saved to {args.output_dir}")
 

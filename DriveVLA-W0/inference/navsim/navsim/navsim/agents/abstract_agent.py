@@ -1,7 +1,14 @@
 from abc import abstractmethod, ABC
 from typing import Dict, Union, List
 import torch
-import pytorch_lightning as pl
+try:
+    import pytorch_lightning as pl
+except ModuleNotFoundError:
+    class _LightningFallback:
+        class Callback:
+            pass
+
+    pl = _LightningFallback()
 
 from navsim.common.dataclasses import AgentInput, Trajectory, SensorConfig
 from navsim.planning.training.abstract_feature_target_builder import AbstractFeatureBuilder, AbstractTargetBuilder
